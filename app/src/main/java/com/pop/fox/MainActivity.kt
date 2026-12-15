@@ -15,7 +15,7 @@ import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 
 class MainActivity : Activity() {
-    private val pagesBaseUrl = "https://ailrhame.github.io/klencod-kotlin-Pop-up_N5CR4_Android_GitHubPages/"
+    private val pagesBaseUrl = "https://ailrhame.github.io/klencod-kotlin-N5CR4_PopUp_NativeAlerts_NoCounter_v4/"
     private var generatedLink = ""
     private lateinit var linkView: TextView
     private lateinit var copyButton: Button

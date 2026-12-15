@@ -3,28 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#000000">
-<title>&#8203;</title>
+<meta name="theme-color" content="#101014">
+<meta name="color-scheme" content="dark">
+<title>Pop-up</title>
 <style>
-html,body{margin:0;height:100%;background:#000}
-#pic{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#tap{z-index:2;position:fixed;inset:0;width:100%;height:100%;border:0;background:transparent;opacity:0;cursor:default}
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#101014;color:#f3f3f7;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100vh;display:grid;place-items:center;padding:24px}
+.card{width:min(100%,440px);background:#1b1c26;border:2px solid #2b2d3b;border-radius:28px;padding:28px 26px 26px;box-shadow:0 0 0 100vmax #0b0b0e66,0 20px 70px #000a}
+.brand{color:#ffc247;font-weight:900;font-size:17px;letter-spacing:.5px}
+h1{margin:14px 0 0;font-size:27px;font-weight:800;color:#fff}
+#msg{margin:22px 0 0;font-size:18px;line-height:2;color:#c9cad6;min-height:36px;word-break:break-word}
+#imgbox{margin-top:22px;background:#25262f;border-radius:22px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:100px}
+#pic{display:block;width:100%;height:auto;max-height:300px;object-fit:contain}
+.foot{margin:24px 0 0;font-size:13.5px;color:#7d7f90}
+#tap{position:fixed;inset:0;width:100%;height:100%;border:0;background:transparent;opacity:0;z-index:5}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<img id="pic" alt="" hidden>
+<main class="card">
+  <div class="brand">POP-UP</div>
+  <h1>رسالة</h1>
+  <p id="msg"></p>
+  <div id="imgbox" hidden><img id="pic" alt=""></div>
+  <p class="foot">صفحة ويب مستقلة — لا تحتاج إلى تثبيت التطبيق</p>
+</main>
 <button id="tap" type="button" aria-label="start" hidden></button>
 <script>
 (() => {
   'use strict';
 
   const params = new URLSearchParams(window.location.search);
+  const byId = (id) => document.getElementById(id);
+
+  function fromB64Url(encoded) {
+    const base64 = String(encoded || '').replace(/-/g, '+').replace(/_/g, '/');
+    return base64 + '='.repeat((4 - base64.length % 4) % 4);
+  }
 
   function decodePayload(encoded) {
-    const base64 = String(encoded || '').replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);
-    const binary = window.atob(padded);
+    const binary = window.atob(fromB64Url(encoded));
     const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   }
@@ -76,19 +96,29 @@ html,body{margin:0;height:100%;background:#000}
     }
   }
 
+  // Optional image: a small JPEG stored in the link itself after "#img=".
+  function readImage() {
+    const match = /^#img=([A-Za-z0-9_-]+)$/.exec(window.location.hash || '');
+    return match ? `data:image/jpeg;base64,${fromB64Url(match[1])}` : '';
+  }
+
   const destinationUrl = normalizeDestination(config.url);
-  const imageUrl = normalizeDestination(config.image);
-  const tap = document.getElementById('tap');
-  const pic = document.getElementById('pic');
+  const imageData = readImage();
+  const tap = byId('tap');
+  const msgEl = byId('msg');
+  const imgBox = byId('imgbox');
+  const pic = byId('pic');
 
   let currentIndex = 0;
   let running = false;
   let stopped = false;
   let nextTimer = null;
 
+  const messageAt = (index) => messages[index] || repeatMessage || 'تنبيه!';
+  msgEl.textContent = messageAt(0);
+
   function finishSequence() {
     running = false;
-    // After the last alert, go to the optional destination automatically.
     if (destinationUrl) window.location.assign(destinationUrl);
   }
 
@@ -96,19 +126,23 @@ html,body{margin:0;height:100%;background:#000}
     if (!running || stopped) return;
     if (currentIndex >= total) { finishSequence(); return; }
 
-    const message = messages[currentIndex] || repeatMessage || 'تنبيه!';
-    try {
-      window.alert(message);
-    } catch (error) {
-      running = false;
-      tap.hidden = false; // blocked: tap anywhere to retry
-      return;
-    }
-
-    currentIndex += 1;
-    if (stopped) return;
-    if (currentIndex >= total) { finishSequence(); return; }
-    nextTimer = window.setTimeout(showNextAlert, pauseMs);
+    const message = messageAt(currentIndex);
+    msgEl.textContent = message;
+    // Let the page paint the message first, then show the native alert on top of it.
+    window.setTimeout(() => {
+      if (!running || stopped) return;
+      try {
+        window.alert(message);
+      } catch (error) {
+        running = false;
+        tap.hidden = false;
+        return;
+      }
+      currentIndex += 1;
+      if (stopped) return;
+      if (currentIndex >= total) { finishSequence(); return; }
+      nextTimer = window.setTimeout(showNextAlert, pauseMs);
+    }, 80);
   }
 
   function startSequence() {
@@ -121,7 +155,6 @@ html,body{margin:0;height:100%;background:#000}
     showNextAlert();
   }
 
-  // Invisible full-screen fallback if the browser blocks automatic alerts.
   tap.addEventListener('click', startSequence);
 
   window.addEventListener('pagehide', () => {
@@ -132,19 +165,18 @@ html,body{margin:0;height:100%;background:#000}
 
   function begin() {
     startSequence();
-    // If the browser suppressed the first alert, allow tapping to start.
-    window.setTimeout(() => { if (!running && currentIndex === 0) tap.hidden = false; }, 300);
+    // If the browser suppressed the alert, allow tapping anywhere to start.
+    window.setTimeout(() => { if (!running && currentIndex === 0) tap.hidden = false; }, 500);
   }
 
   window.addEventListener('load', () => {
-    if (!imageUrl) { window.setTimeout(begin, 400); return; }
-    // Optional image: wait until it is shown (or fails / times out) so it is visible behind the alerts.
+    if (!imageData) { window.setTimeout(begin, 500); return; }
     let started = false;
-    const go = () => { if (started) return; started = true; window.setTimeout(begin, 250); };
-    pic.addEventListener('load', () => { pic.hidden = false; go(); });
-    pic.addEventListener('error', () => { pic.hidden = true; go(); });
+    const go = () => { if (started) return; started = true; window.setTimeout(begin, 300); };
+    pic.addEventListener('load', () => { imgBox.hidden = false; go(); });
+    pic.addEventListener('error', () => { imgBox.hidden = true; go(); });
     window.setTimeout(go, 3000);
-    pic.src = imageUrl;
+    pic.src = imageData;
   }, { once: true });
 })();
 </script>
