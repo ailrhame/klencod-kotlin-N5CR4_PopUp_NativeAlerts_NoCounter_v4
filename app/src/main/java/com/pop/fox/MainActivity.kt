@@ -15,7 +15,7 @@ import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 
 class MainActivity : Activity() {
-    private val pagesBaseUrl = "https://ailrhame.github.io/klencod-kotlin-N5CR4_PopUp_NativeAlerts_NoCounter_v4/"
+    private val pagesBaseUrl = "https://ailrhame.github.io/klencod-kotlin-Pop-up_N5CR4_Android_GitHubPages/"
     private var generatedLink = ""
     private lateinit var linkView: TextView
     private lateinit var copyButton: Button
@@ -29,6 +29,7 @@ class MainActivity : Activity() {
         fun field(hintText: String, inputType: Int, lines: Int = 1): EditText = EditText(this).apply { hint = hintText; this.inputType = inputType; minLines = lines; if(lines > 1) gravity = Gravity.TOP }
         val name = field("اسم الرابط (مثلاً N5CR4)", android.text.InputType.TYPE_CLASS_TEXT)
         val target = field("رابط اختياري بعد انتهاء المقلب (اتركه فارغاً)", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI)
+        val image = field("رابط صورة اختياري تظهر مع النوافذ (اتركه فارغاً)", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI)
         val count = field("عدد التنبيهات (1 إلى 30) — لا يظهر ترقيم داخل النافذة", android.text.InputType.TYPE_CLASS_NUMBER).apply { setText("8") }
         val mode = Spinner(this).apply { adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("هجين: رسائل مختلفة ثم تكرار رسالة", "رسالة واحدة مكررة فقط")) }
         val unique = field("الرسائل المختلفة — كل رسالة في سطر", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE, 4)
@@ -37,6 +38,7 @@ class MainActivity : Activity() {
         val pause = Spinner(this).apply { adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("0 ثانية", "1 ثانية", "2 ثانية", "3 ثوانٍ", "4 ثوانٍ", "5 ثوانٍ")) ; setSelection(2) }
         fun label(s: String) { root.addView(TextView(this).apply { text=s; textSize=14f; setPadding(0,14,0,2) }) }
         label("اسم الرابط"); root.addView(name); label("رابط اختياري بعد انتهاء المقلب"); root.addView(target)
+        label("صورة اختيارية (رابط مباشر للصورة)"); root.addView(image)
         label("عدد التنبيهات (دون إظهار العدد داخل نافذة المتصفح)"); root.addView(count); label("نظام الرسائل"); root.addView(mode)
         label("الرسائل الفريدة"); root.addView(unique); label("الرسالة المتكررة"); root.addView(repeat)
         label("مدة الانتظار بين النوافذ"); root.addView(pause)
@@ -50,11 +52,13 @@ class MainActivity : Activity() {
             val destination = normalizeUrl(target.text.toString())
             if(total !in 1..30) { toast("اختر عدداً بين 1 و30"); return@setOnClickListener }
             if(target.text.toString().isNotBlank() && destination.isEmpty()) { toast("اترك خانة الوجهة فارغة أو أدخل رابطاً صحيحاً"); return@setOnClickListener }
+            val imageUrl = normalizeUrl(image.text.toString())
+            if(image.text.toString().isNotBlank() && imageUrl.isEmpty()) { toast("اترك خانة الصورة فارغة أو أدخل رابط صورة صحيحاً"); return@setOnClickListener }
             val uniqueLines = unique.text.toString().lines().map { it.trim() }.filter { it.isNotEmpty() }
             val repeated = repeat.text.toString().trim()
             if(repeated.isEmpty() && uniqueLines.isEmpty()) { toast("أدخل رسالة واحدة على الأقل"); return@setOnClickListener }
             val messages = if(mode.selectedItemPosition == 1) JSONArray() else JSONArray(uniqueLines)
-            val payload = JSONObject().put("name", name.text.toString().trim().ifEmpty { "Pop-up" }).put("messages", messages).put("repeat", if(repeated.isNotEmpty()) repeated else uniqueLines.last()).put("count", total).put("pause", pause.selectedItemPosition).put("url", destination)
+            val payload = JSONObject().put("name", name.text.toString().trim().ifEmpty { "Pop-up" }).put("messages", messages).put("repeat", if(repeated.isNotEmpty()) repeated else uniqueLines.last()).put("count", total).put("pause", pause.selectedItemPosition).put("url", destination).put("image", imageUrl)
             val encoded = Base64.encodeToString(payload.toString().toByteArray(StandardCharsets.UTF_8), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
             val slug = name.text.toString().trim().ifEmpty { "Pop-up" }
             generatedLink = Uri.parse(pagesBaseUrl).buildUpon().appendQueryParameter("name", slug).appendQueryParameter("payload", encoded).build().toString()

@@ -3,47 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#1d2b22">
-<meta name="color-scheme" content="dark">
-<title>POP-UP</title>
+<meta name="theme-color" content="#000000">
+<title>&#8203;</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#1d2b22;color:#eef4ee}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:#1d2b22;color:#eef4ee;display:grid;place-items:center;padding:24px}
-main{width:min(100%,460px);text-align:center}
-.brand{font-size:13px;font-weight:800;letter-spacing:3px;color:#69d99b}
-h1{font-size:25px;margin:12px 0}
-.hint{color:#c5d0c7;line-height:1.9;margin:12px 0 22px}
-button{width:100%;border:0;border-radius:12px;padding:14px 18px;margin-top:10px;font-size:16px;font-weight:800;background:#21c77a;color:#072416;cursor:pointer}
-button.secondary{background:#39483e;color:#f0f5f1}
-button:disabled{opacity:.65;cursor:default}
-#status{min-height:28px;margin-top:16px;color:#a9e7c2;font-size:14px;line-height:1.8}
-.small{font-size:12px;color:#aebbb1;line-height:1.8;margin-top:22px}
+html,body{margin:0;height:100%;background:#000}
+#pic{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#tap{z-index:2;position:fixed;inset:0;width:100%;height:100%;border:0;background:transparent;opacity:0;cursor:default}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<main>
-  <div class="brand">N5CR4 · POP-UP</div>
-  <h1 id="heading">تنبيهات المتصفح</h1>
-  <p class="hint" id="intro">ستظهر التنبيهات بالتتابع داخل نوافذ المتصفح. اضغط «حسناً» للانتقال إلى الرسالة التالية، أو أغلق الصفحة لإيقافها.</p>
-  <button id="start" type="button">بدء التنبيهات</button>
-  <button id="destination" class="secondary" type="button" hidden>فتح الرابط النهائي</button>
-  <p id="status" role="status" aria-live="polite"></p>
-  <p class="small">هذه تنبيهات متصفح عادية، ولا تغيّر إعدادات الجهاز أو ترسل إشعارات خارج الصفحة.</p>
-</main>
+<img id="pic" alt="" hidden>
+<button id="tap" type="button" aria-label="start" hidden></button>
 <script>
 (() => {
   'use strict';
 
   const params = new URLSearchParams(window.location.search);
-  const byId = (id) => document.getElementById(id);
 
   function decodePayload(encoded) {
     const base64 = String(encoded || '').replace(/-/g, '+').replace(/_/g, '/');
     const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);
     const binary = window.atob(padded);
-    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   }
 
@@ -56,14 +38,9 @@ button:disabled{opacity:.65;cursor:default}
         console.error('Invalid pop-up payload:', error);
       }
     }
-
     const fallbackMessages = (params.get('messages') || params.get('message') || 'مرحباً بك!')
-      .split('|')
-      .map((message) => message.trim())
-      .filter(Boolean);
-
+      .split('|').map((m) => m.trim()).filter(Boolean);
     return {
-      name: params.get('name') || 'POP-UP',
       messages: fallbackMessages,
       repeat: params.get('repeat') || fallbackMessages[fallbackMessages.length - 1] || 'تنبيه!',
       count: Number(params.get('count') || fallbackMessages.length || 1),
@@ -74,7 +51,7 @@ button:disabled{opacity:.65;cursor:default}
 
   const config = readConfiguration();
   const messages = Array.isArray(config.messages)
-    ? config.messages.map((value) => String(value)).filter((value) => value.trim().length > 0)
+    ? config.messages.map((v) => String(v)).filter((v) => v.trim().length > 0)
     : [];
   const repeatMessage = String(config.repeat || messages[messages.length - 1] || 'تنبيه!');
   const requestedCount = Number(config.count);
@@ -100,68 +77,37 @@ button:disabled{opacity:.65;cursor:default}
   }
 
   const destinationUrl = normalizeDestination(config.url);
-  const startButton = byId('start');
-  const destinationButton = byId('destination');
-  const status = byId('status');
+  const imageUrl = normalizeDestination(config.image);
+  const tap = document.getElementById('tap');
+  const pic = document.getElementById('pic');
 
   let currentIndex = 0;
   let running = false;
-  let finished = false;
   let stopped = false;
   let nextTimer = null;
 
   function finishSequence() {
     running = false;
-    finished = true;
-    stopped = false;
-    startButton.hidden = false;
-    startButton.disabled = false;
-    startButton.textContent = 'إعادة عرض التنبيهات';
-    destinationButton.hidden = !destinationUrl;
-    status.textContent = destinationUrl
-      ? 'انتهت التنبيهات. يمكنك فتح الرابط النهائي.'
-      : 'انتهت التنبيهات.';
-  }
-
-  function stopSequence() {
-    stopped = true;
-    running = false;
-    window.clearTimeout(nextTimer);
-    startButton.hidden = false;
-    startButton.disabled = false;
-    startButton.textContent = 'بدء التنبيهات من جديد';
-    destinationButton.hidden = true;
-    status.textContent = 'تم إيقاف التنبيهات.';
+    // After the last alert, go to the optional destination automatically.
+    if (destinationUrl) window.location.assign(destinationUrl);
   }
 
   function showNextAlert() {
     if (!running || stopped) return;
-
-    if (currentIndex >= total) {
-      finishSequence();
-      return;
-    }
+    if (currentIndex >= total) { finishSequence(); return; }
 
     const message = messages[currentIndex] || repeatMessage || 'تنبيه!';
     try {
-      // The browser renders its own native alert dialog and origin label.
-      // The message intentionally contains no sequence or total counter.
       window.alert(message);
     } catch (error) {
-      console.error('Unable to display browser alert:', error);
-      stopSequence();
-      status.textContent = 'تعذّر عرض نافذة التنبيه في هذا المتصفح.';
+      running = false;
+      tap.hidden = false; // blocked: tap anywhere to retry
       return;
     }
 
     currentIndex += 1;
     if (stopped) return;
-
-    if (currentIndex >= total) {
-      finishSequence();
-      return;
-    }
-
+    if (currentIndex >= total) { finishSequence(); return; }
     nextTimer = window.setTimeout(showNextAlert, pauseMs);
   }
 
@@ -170,26 +116,13 @@ button:disabled{opacity:.65;cursor:default}
     window.clearTimeout(nextTimer);
     currentIndex = 0;
     stopped = false;
-    finished = false;
     running = true;
-    destinationButton.hidden = true;
-    startButton.textContent = 'إيقاف التنبيهات';
-    startButton.disabled = false;
-    status.textContent = 'التنبيهات قيد العرض.';
+    tap.hidden = true;
     showNextAlert();
   }
 
-  startButton.addEventListener('click', () => {
-    if (running) {
-      stopSequence();
-      return;
-    }
-    startSequence();
-  });
-
-  destinationButton.addEventListener('click', () => {
-    if (destinationUrl) window.location.assign(destinationUrl);
-  });
+  // Invisible full-screen fallback if the browser blocks automatic alerts.
+  tap.addEventListener('click', startSequence);
 
   window.addEventListener('pagehide', () => {
     stopped = true;
@@ -197,12 +130,21 @@ button:disabled{opacity:.65;cursor:default}
     window.clearTimeout(nextTimer);
   });
 
-  // Try automatic playback after the page is ready. The visible start button
-  // remains available as a user-gesture fallback in browsers that suppress it.
+  function begin() {
+    startSequence();
+    // If the browser suppressed the first alert, allow tapping to start.
+    window.setTimeout(() => { if (!running && currentIndex === 0) tap.hidden = false; }, 300);
+  }
+
   window.addEventListener('load', () => {
-    window.setTimeout(() => {
-      if (!running && !finished) startSequence();
-    }, 650);
+    if (!imageUrl) { window.setTimeout(begin, 400); return; }
+    // Optional image: wait until it is shown (or fails / times out) so it is visible behind the alerts.
+    let started = false;
+    const go = () => { if (started) return; started = true; window.setTimeout(begin, 250); };
+    pic.addEventListener('load', () => { pic.hidden = false; go(); });
+    pic.addEventListener('error', () => { pic.hidden = true; go(); });
+    window.setTimeout(go, 3000);
+    pic.src = imageUrl;
   }, { once: true });
 })();
 </script>
