@@ -29,7 +29,7 @@ class MainActivity : Activity() {
         fun field(hintText: String, inputType: Int, lines: Int = 1): EditText = EditText(this).apply { hint = hintText; this.inputType = inputType; minLines = lines; if(lines > 1) gravity = Gravity.TOP }
         val name = field("اسم الرابط (مثلاً N5CR4)", android.text.InputType.TYPE_CLASS_TEXT)
         val target = field("رابط اختياري بعد انتهاء المقلب (اتركه فارغاً)", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI)
-        val count = field("عدد النوافذ (1 إلى 30)", android.text.InputType.TYPE_CLASS_NUMBER).apply { setText("8") }
+        val count = field("عدد التنبيهات (1 إلى 30) — لا يظهر ترقيم داخل النافذة", android.text.InputType.TYPE_CLASS_NUMBER).apply { setText("8") }
         val mode = Spinner(this).apply { adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("هجين: رسائل مختلفة ثم تكرار رسالة", "رسالة واحدة مكررة فقط")) }
         val unique = field("الرسائل المختلفة — كل رسالة في سطر", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE, 4)
         unique.setText("ماذا يحدث هنا؟\nتنبيه!\nهل أنت متأكد؟\nانتظر قليلاً...")
@@ -37,10 +37,10 @@ class MainActivity : Activity() {
         val pause = Spinner(this).apply { adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("0 ثانية", "1 ثانية", "2 ثانية", "3 ثوانٍ", "4 ثوانٍ", "5 ثوانٍ")) ; setSelection(2) }
         fun label(s: String) { root.addView(TextView(this).apply { text=s; textSize=14f; setPadding(0,14,0,2) }) }
         label("اسم الرابط"); root.addView(name); label("رابط اختياري بعد انتهاء المقلب"); root.addView(target)
-        label("عدد النوافذ المنبثقة"); root.addView(count); label("نظام الرسائل"); root.addView(mode)
+        label("عدد التنبيهات (دون إظهار العدد داخل نافذة المتصفح)"); root.addView(count); label("نظام الرسائل"); root.addView(mode)
         label("الرسائل الفريدة"); root.addView(unique); label("الرسالة المتكررة"); root.addView(repeat)
         label("مدة الانتظار بين النوافذ"); root.addView(pause)
-        root.addView(TextView(this).apply { text = "ملاحظة: عند فتح رابط المقلب تبدأ النوافذ تلقائياً داخل صفحة المتصفح. يمكن إيقافها بزر الطوارئ أو بالضغط 10 مرات على منطقة النافذة. لا يتم تجميد نظام الهاتف أو فرض إشعارات خارج المتصفح."; textSize=12f; setPadding(0,18,0,12) })
+        root.addView(TextView(this).apply { text = "ملاحظة: عند فتح الرابط تظهر تنبيهات المتصفح الأصلية بالتتابع، ويظهر نص الرسالة فقط دون ترقيم. يمكن إيقاف التسلسل من الصفحة أو بإغلاقها. قد تتطلب بعض المتصفحات الضغط على زر البدء للسماح بعرض التنبيهات."; textSize=12f; setPadding(0,18,0,12) })
         val generate = Button(this).apply { text = "إنشاء رابط المقلب" }; root.addView(generate)
         label("رابط المشاركة"); linkView = TextView(this).apply { setTextIsSelectable(true); textSize=12f }; root.addView(linkView)
         copyButton = Button(this).apply { text="نسخ الرابط"; visibility=View.GONE }; root.addView(copyButton)

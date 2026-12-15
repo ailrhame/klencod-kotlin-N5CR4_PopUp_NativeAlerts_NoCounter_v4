@@ -1,37 +1,210 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100d18">
-<title>Pop-up</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d2b22">
+<meta name="color-scheme" content="dark">
+<title>POP-UP</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#100d18;color:#f7f3ff;font-family:system-ui,sans-serif;display:grid;place-items:center;padding:18px}
-main{width:min(100%,520px);text-align:center}.brand{color:#ffc247;font-weight:900;letter-spacing:2px}h1{font-size:25px}.hint{color:#bbb3c9;line-height:1.8}
-#stage{position:fixed;inset:0;background:#07060bd9;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
-.popup{width:min(100%,420px);background:#211b2c;border:2px solid #ffc247;border-radius:18px;box-shadow:0 0 0 100vmax #0008,0 18px 70px #000c;padding:22px;animation:shake .22s linear 2}
-@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-.bar{height:7px;background:#443b50;border-radius:8px;overflow:hidden;margin:14px 0}.bar i{display:block;height:100%;width:0;background:#ffc247;transition:width .15s linear}
-button{border:0;border-radius:12px;padding:14px 18px;font-size:16px;font-weight:800;background:#ffc247;color:#1a1408;width:100%;margin-top:12px}.secondary{background:#494052;color:white}#status{color:#ffc247;margin-top:12px;font-size:14px}
-.toast{position:fixed;top:12px;left:12px;right:12px;background:#3a1831;border:1px solid #ff77bd;border-radius:12px;padding:13px;text-align:center;z-index:8;box-shadow:0 8px 30px #0009;animation:drop .2s ease-out}@keyframes drop{from{transform:translateY(-120%)}to{transform:translateY(0)}}
-</style></head>
-<body><main><div class="brand">POP-UP</div><h1>تجربة Pop-up</h1><p class="hint" id="intro">جارٍ تجهيز التجربة… ستبدأ النوافذ تلقائياً عند فتح الرابط.</p><button id="start" hidden>بدء التجربة</button><button id="stop" class="secondary" hidden>إيقاف المقلب</button><p id="status" aria-live="polite"></p></main>
-<div id="stage" role="dialog" aria-modal="true" aria-live="assertive"><section class="popup"><div class="brand">تنبيه POP-UP</div><h2 id="popTitle">رسالة</h2><p id="popMessage"></p><div class="bar"><i id="progress"></i></div><p id="timer"></p><button id="advance">متابعة</button><button id="exit" class="secondary">إيقاف المقلب</button></section></div>
-<script>(()=>{
-const q=new URLSearchParams(location.search);let data=null;
-try{if(q.has('payload'))data=JSON.parse(decodeURIComponent(escape(atob(q.get('payload').replace(/-/g,'+').replace(/_/g,'/')))));}catch(e){}
-if(!data){const msgs=(q.get('messages')||q.get('message')||'مرحباً بك!').split('|');data={name:q.get('name')||'Pop-up',messages:msgs,repeat:q.get('repeat')||msgs[msgs.length-1],count:Number(q.get('count')||msgs.length),pause:Number(q.get('pause')||2),url:q.get('url')||''};}
-const messages=Array.isArray(data.messages)?data.messages.map(String).filter(x=>x.trim()):[];const total=Math.max(1,Math.min(30,Number(data.count)||messages.length||1));const pause=Math.max(0,Math.min(5,Number(data.pause)||0));let target=String(data.url||'');if(target&&!/^https?:\/\//i.test(target))target='https://'+target;try{const u=new URL(target);if(!['http:','https:'].includes(u.protocol))target='';else target=u.href}catch(e){target=''}
-const $=id=>document.getElementById(id);let index=0,timer=null,active=false,escapeTaps=0,escapeTapTimer=null;
-$('intro').textContent=`سيتم عرض ${total} نافذة متتابعة تلقائياً. يمكنك إيقافها في أي وقت.`;
-function toast(text){const el=document.createElement('div');el.className='toast';el.textContent=text;document.body.appendChild(el);setTimeout(()=>el.remove(),1500)}
-function finish(){active=false;clearInterval(timer);$('stage').style.display='none';$('stop').hidden=true;$('start').hidden=false;$('status').textContent='انتهت الرسائل. اضغط فتح الوجهة للمتابعة.';$('start').textContent=target?'فتح الرابط النهائي':'انتهى المقلب';}
-function show(){if(!active)return;if(index>=total){finish();return}const msg=messages[index]||data.repeat||'تنبيه!';$('popTitle').textContent=`نافذة ${index+1} من ${total}`;$('popMessage').textContent=msg;$('stage').style.display='flex';$('advance').disabled=true;let left=pause*10;$('timer').textContent=pause?`انتظر ${pause} ثوانٍ…`:'اضغط متابعة';$('progress').style.width='0%';clearInterval(timer);if(pause===0){$('advance').disabled=false;return;}timer=setInterval(()=>{left--; $('progress').style.width=((pause*10-left)/(pause*10)*100)+'%';$('timer').textContent=`انتظر ${(left/10).toFixed(1)} ثانية`;if(left<=0){clearInterval(timer);$('advance').disabled=false;$('timer').textContent='يمكنك المتابعة الآن';}},100);toast(`تنبيه ${index+1}: ${msg}`)}
-$('start').onclick=()=>{if(!active&&index>=total){if(target)location.href=target;return}active=true;index=0;$('start').hidden=true;$('stop').hidden=false;$('status').textContent='المقلب يعمل — يمكنك إيقافه في أي لحظة';show()};
-$('advance').onclick=()=>{if(!active)return;index++;if(index>=total){finish();$('start').textContent=target?'فتح الرابط النهائي':'بدء من جديد';return}show()};
-function stop(){active=false;clearInterval(timer);clearTimeout(escapeTapTimer);$('stage').style.display='none';$('stop').hidden=true;$('start').hidden=false;$('start').textContent='بدء التجربة';$('status').textContent='تم إيقاف المقلب.'}
-$('stop').onclick=stop;$('exit').onclick=stop;
-// Emergency escape: ten quick taps anywhere on the overlay stop the sequence.
-$('stage').addEventListener('click',()=>{if(!active)return;escapeTaps++;clearTimeout(escapeTapTimer);escapeTapTimer=setTimeout(()=>{escapeTaps=0},1800);if(escapeTaps>=10){escapeTaps=0;stop();toast('تم تفعيل الإيقاف الطارئ')}});
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&active)stop()});
-// Start automatically after the shared page has rendered.
-window.addEventListener('load',()=>{setTimeout(()=>{if(!active&&index===0){$('start').click()}},650)});
-})();</script></body></html>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#1d2b22;color:#eef4ee}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#1d2b22;color:#eef4ee;display:grid;place-items:center;padding:24px}
+main{width:min(100%,460px);text-align:center}
+.brand{font-size:13px;font-weight:800;letter-spacing:3px;color:#69d99b}
+h1{font-size:25px;margin:12px 0}
+.hint{color:#c5d0c7;line-height:1.9;margin:12px 0 22px}
+button{width:100%;border:0;border-radius:12px;padding:14px 18px;margin-top:10px;font-size:16px;font-weight:800;background:#21c77a;color:#072416;cursor:pointer}
+button.secondary{background:#39483e;color:#f0f5f1}
+button:disabled{opacity:.65;cursor:default}
+#status{min-height:28px;margin-top:16px;color:#a9e7c2;font-size:14px;line-height:1.8}
+.small{font-size:12px;color:#aebbb1;line-height:1.8;margin-top:22px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">N5CR4 · POP-UP</div>
+  <h1 id="heading">تنبيهات المتصفح</h1>
+  <p class="hint" id="intro">ستظهر التنبيهات بالتتابع داخل نوافذ المتصفح. اضغط «حسناً» للانتقال إلى الرسالة التالية، أو أغلق الصفحة لإيقافها.</p>
+  <button id="start" type="button">بدء التنبيهات</button>
+  <button id="destination" class="secondary" type="button" hidden>فتح الرابط النهائي</button>
+  <p id="status" role="status" aria-live="polite"></p>
+  <p class="small">هذه تنبيهات متصفح عادية، ولا تغيّر إعدادات الجهاز أو ترسل إشعارات خارج الصفحة.</p>
+</main>
+<script>
+(() => {
+  'use strict';
+
+  const params = new URLSearchParams(window.location.search);
+  const byId = (id) => document.getElementById(id);
+
+  function decodePayload(encoded) {
+    const base64 = String(encoded || '').replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);
+    const binary = window.atob(padded);
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  }
+
+  function readConfiguration() {
+    if (params.has('payload')) {
+      try {
+        const value = decodePayload(params.get('payload'));
+        if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+      } catch (error) {
+        console.error('Invalid pop-up payload:', error);
+      }
+    }
+
+    const fallbackMessages = (params.get('messages') || params.get('message') || 'مرحباً بك!')
+      .split('|')
+      .map((message) => message.trim())
+      .filter(Boolean);
+
+    return {
+      name: params.get('name') || 'POP-UP',
+      messages: fallbackMessages,
+      repeat: params.get('repeat') || fallbackMessages[fallbackMessages.length - 1] || 'تنبيه!',
+      count: Number(params.get('count') || fallbackMessages.length || 1),
+      pause: Number(params.get('pause') || 0),
+      url: params.get('url') || ''
+    };
+  }
+
+  const config = readConfiguration();
+  const messages = Array.isArray(config.messages)
+    ? config.messages.map((value) => String(value)).filter((value) => value.trim().length > 0)
+    : [];
+  const repeatMessage = String(config.repeat || messages[messages.length - 1] || 'تنبيه!');
+  const requestedCount = Number(config.count);
+  const total = Number.isFinite(requestedCount)
+    ? Math.max(1, Math.min(30, Math.floor(requestedCount)))
+    : Math.max(1, Math.min(30, messages.length || 1));
+  const requestedPause = Number(config.pause);
+  const pauseMs = Number.isFinite(requestedPause)
+    ? Math.max(0, Math.min(5, Math.floor(requestedPause))) * 1000
+    : 0;
+
+  function normalizeDestination(rawValue) {
+    const raw = String(rawValue || '').trim();
+    if (!raw) return '';
+    try {
+      const candidate = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
+      const parsed = new URL(candidate);
+      if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !parsed.hostname) return '';
+      return parsed.href;
+    } catch (error) {
+      return '';
+    }
+  }
+
+  const destinationUrl = normalizeDestination(config.url);
+  const startButton = byId('start');
+  const destinationButton = byId('destination');
+  const status = byId('status');
+
+  let currentIndex = 0;
+  let running = false;
+  let finished = false;
+  let stopped = false;
+  let nextTimer = null;
+
+  function finishSequence() {
+    running = false;
+    finished = true;
+    stopped = false;
+    startButton.hidden = false;
+    startButton.disabled = false;
+    startButton.textContent = 'إعادة عرض التنبيهات';
+    destinationButton.hidden = !destinationUrl;
+    status.textContent = destinationUrl
+      ? 'انتهت التنبيهات. يمكنك فتح الرابط النهائي.'
+      : 'انتهت التنبيهات.';
+  }
+
+  function stopSequence() {
+    stopped = true;
+    running = false;
+    window.clearTimeout(nextTimer);
+    startButton.hidden = false;
+    startButton.disabled = false;
+    startButton.textContent = 'بدء التنبيهات من جديد';
+    destinationButton.hidden = true;
+    status.textContent = 'تم إيقاف التنبيهات.';
+  }
+
+  function showNextAlert() {
+    if (!running || stopped) return;
+
+    if (currentIndex >= total) {
+      finishSequence();
+      return;
+    }
+
+    const message = messages[currentIndex] || repeatMessage || 'تنبيه!';
+    try {
+      // The browser renders its own native alert dialog and origin label.
+      // The message intentionally contains no sequence or total counter.
+      window.alert(message);
+    } catch (error) {
+      console.error('Unable to display browser alert:', error);
+      stopSequence();
+      status.textContent = 'تعذّر عرض نافذة التنبيه في هذا المتصفح.';
+      return;
+    }
+
+    currentIndex += 1;
+    if (stopped) return;
+
+    if (currentIndex >= total) {
+      finishSequence();
+      return;
+    }
+
+    nextTimer = window.setTimeout(showNextAlert, pauseMs);
+  }
+
+  function startSequence() {
+    if (running) return;
+    window.clearTimeout(nextTimer);
+    currentIndex = 0;
+    stopped = false;
+    finished = false;
+    running = true;
+    destinationButton.hidden = true;
+    startButton.textContent = 'إيقاف التنبيهات';
+    startButton.disabled = false;
+    status.textContent = 'التنبيهات قيد العرض.';
+    showNextAlert();
+  }
+
+  startButton.addEventListener('click', () => {
+    if (running) {
+      stopSequence();
+      return;
+    }
+    startSequence();
+  });
+
+  destinationButton.addEventListener('click', () => {
+    if (destinationUrl) window.location.assign(destinationUrl);
+  });
+
+  window.addEventListener('pagehide', () => {
+    stopped = true;
+    running = false;
+    window.clearTimeout(nextTimer);
+  });
+
+  // Try automatic playback after the page is ready. The visible start button
+  // remains available as a user-gesture fallback in browsers that suppress it.
+  window.addEventListener('load', () => {
+    window.setTimeout(() => {
+      if (!running && !finished) startSequence();
+    }, 650);
+  }, { once: true });
+})();
+</script>
+</body>
+</html>
